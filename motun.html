@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Biometric-Based Email Login System</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+  <style>
+    body {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      font-family: 'Montserrat', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+    .card {
+      box-shadow: 0 15px 35px rgba(0,0,0,0.2);
+      transition: all 0.4s ease;
+      background: white;
+      border-radius: 1.5rem;
+      max-width: 480px;
+      width: 100%;
+      padding: 2rem;
+      position: relative;
+      overflow: hidden;
+    }
+    .card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 4px;
+      background: linear-gradient(90deg, #667eea, #764ba2);
+      z-index: 1;
+    }
+    .card:hover {
+      transform: translateY(-10px);
+      box-shadow: 0 25px 50px rgba(0,0,0,0.3);
+    }
+    .btn {
+      transition: all 0.3s ease;
+      font-weight: 600;
+      position: relative;
+      overflow: hidden;
+    }
+    .btn::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: -100%;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.2), transparent);
+      transition: left 0.5s;
+    }
+    .btn:hover::before {
+      left: 100%;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      color: white;
+      border: none;
+      padding: 12px 24px;
+      border-radius: 0.75rem;
+      cursor: pointer;
+      box-shadow: 0 4px 15px rgba(102,126,234,0.4);
+    }
+    .btn-primary:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 6px 20px rgba(102,126,234,0.6);
+    }
+    .btn-secondary {
+      background: linear-gradient(135deg, #cbd5e1, #94a3b8);
+      color: #334155;
+      border: none;
+      padding: 12px 24px;
+      border-radius: 0.75rem;
+      cursor: pointer;
+      box-shadow: 0 4px 15px rgba(203,213,225,0.3);
+    }
+    .btn-secondary:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 6px 20px rgba(203,213,225,0.5);
+    }
+    .input-field {
+      transition: all 0.3s ease;
+      padding: 12px 16px;
+      border: 2px solid #e2e8f0;
+      border-radius: 0.75rem;
+      font-size: 1rem;
+      color: #334155;
+      background: #f8fafc;
+    }
+    .input-field:focus {
+      border-color: #667eea;
+      box-shadow: 0 0 0 3px rgba(102,126,234,0.1);
+      background: white;
+    }
+    .fade-in {
+      animation: fadeIn 0.6s ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .loading {
+      animation: spin 1s linear infinite;
+      display: inline-block;
+      margin-left: 8px;
+      width: 16px;
+      height: 16px;
+      border: 2px solid #e2e8f0;
+      border-top: 2px solid #667eea;
+      border-radius: 50%;
+    }
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    #videoContainer {
+      display: none;
+      margin-top: 1.5rem;
+      position: relative;
+    }
+    video {
+      width: 100%;
+      border-radius: 0.75rem;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      transform: scaleX(-1); /* Mirror effect for selfie view */
+    }
+    canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      border-radius: 0.75rem;
+    }
+    #statusIndicator {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      width: 20px;
+      height: 20px;
+      background: #ef4444;
+      border-radius: 50%;
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+    #statusIndicator.active {
+      opacity: 1;
+      background: #10b981;
+    }
+    .progress-bar {
+      width: 100%;
+      height: 4px;
+      background: #e2e8f0;
+      border-radius: 2px;
+      overflow: hidden;
+      margin-top: 0.5rem;
+      display: none;
+    }
+    .progress-bar::after {
+      content: '';
+      display: block;
+      height: 100%;
+      background: linear-gradient(90deg, #667eea, #764ba2);
+      animation: progress 3s ease-out forwards;
+    }
+    @keyframes progress {
+      0% { width: 0%; }
+      100% { width: 100%; }
+    }
+    .step {
+      display: none;
+      animation: slideIn 0.5s ease-out forwards;
+    }
+    .step.active {
+      display: block;
+    }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateX(-20px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+    #message {
+      border-radius: 0.5rem;
+      padding: 0.75rem 1rem;
+      font-weight: 600;
+      margin-top: 1rem;
+      display: none;
+      animation: popIn 0.4s ease-out;
+    }
+    #message.success {
+      background: linear-gradient(135deg, #d1fae5, #a7f3d0);
+      color: #065f46;
+      border-left: 4px solid #10b981;
+    }
+    #message.error {
+      background: linear-gradient(135deg, #fee2e2, #fecaca);
+      color: #991b1b;
+      border-left: 4px solid #ef4444;
+    }
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.9); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    h1, h2 {
+      font-weight: 700;
+      color: #1e293b;
+    }
+    h1 { font-size: 1.75rem; text-align: center; margin-bottom: 1.5rem; }
+    .hero-img {
+      border-radius: 1rem;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.15);
+      margin-bottom: 1rem;
+    }
+    .icon { width: 24px; height: 24px; display: inline-block; margin-right: 8px; vertical-align: middle; }
+
+  </style>
+</head>
+<body>
+  <div class="card fade-in" role="main" aria-label="Biometric Email Login System">
+    <div class="step active" id="step1">
+      <h1>Biometric Email Login</h1>
+      <img src="https://images.unsplash.com/photo-1504384308090-c894fdcc538d?auto=format&fit=crop&w=800&q=80" alt="Person using face recognition on a laptop for secure login, showing biometric technology in action with modern interface elements" class="hero-img w-full" loading="lazy" />
+      <p class="text-center text-gray-600 mb-4">Secure login with facial recognition. Enter your email to start.</p>
+      <label for="email" class="block font-semibold text-gray-700 mb-2">Email Address</label>
+      <input type="email" id="email" class="input-field" placeholder="your.email@example.com" autocomplete="email" required aria-describedby="emailHelp" />
+      <small id="emailHelp" class="block text-gray-500 mt-1">We'll use this for biometric registration and login.</small>
+      <div class="flex justify-center gap-4 mt-6">
+        <button type="button" id="startBtn" class="btn btn-primary">Get Started</button>
+      </div>
+    </div>
+
+    <div class="step" id="step2">
+      <h2 class="text-center mb-4">Choose Action</h2>
+      <div class="grid grid-cols-1 gap-3">
+        <button type="button" id="register-btn" class="btn btn-primary flex items-center justify-center">
+          <svg class="icon w-6 h-6 mr-2" fill="currentColor" viewBox="0 0 20 20">
+            <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-6-3a2 2 0 11-4 0 2 2 0 014 0zm-2 4a5 5 0 00-4.546 2.916A5.986 5.986 0 0010 16a5.986 5.986 0 004.546-2.084A5 5 0 0010 11z" clip-rule="evenodd"></path>
+          </svg>
+          Register Face
+        </button>
+        <button type="button" id="login-btn" class="btn btn-secondary flex items-center justify-center">
+          <svg class="icon w-6 h-6 mr-2" fill="currentColor" viewBox="0 0 20 20">
+            <path fill-rule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clip-rule="evenodd"></path>
+          </svg>
+          Login
+        </button>
+        <button type="button" id="face-demo-btn" class="btn btn-secondary flex items-center justify-center border-2 border-green-500 bg-green-50 text-green-700 hover:bg-green-100">
+          <svg class="icon w-6 h-6 mr-2" fill="currentColor" viewBox="0 0 20 20">
+            <path d="M2 6a2 2 0 012-2h6a2 2 0 012 2v8a2 2 0 01-2 2H4a2 2 0 01-2-2V6zM14.553 7.106A1 1 0 0014 8v4a1 1 0 00.553.894l2 1A1 1 0 0018 13V7a1 1 0 00-1.447-.894l-2 1z"></path>
+          </svg>
+          Face Demo
+        </button>
+      </div>
+      <button type="button" id="backBtn" class="btn btn-secondary mt-4 w-full">Back</button>
+    </div>
+
+    <div id="videoContainer" class="step">
+      <h2 class="text-center mb-4">Live Face Detection</h2>
+      <video id="video" autoplay playsinline muted></video>
+      <canvas id="canvas"></canvas>
+      <div id="statusIndicator"></div>
+      <div id="detectionResult" class="text-center mt-2 text-sm text-gray-600">
+        Status: Initializing face detection...
+      </div>
+      <div class="flex justify-center gap-4 mt-4">
+        <button type="button" id="capture-btn" class="btn btn-primary">Capture & Verify</button>
+        <button type="button" id="cancelVideo" class="btn btn-secondary">Cancel</button>
+      </div>
+    </div>
+
+    <div class="progress-bar"></div>
+    <div id="message" role="alert" aria-live="assertive"></div>
+  </div>
+
+  <script>
+    let simulatedDB = JSON.parse(localStorage.getItem('biometricDB')) || {};
+    let videoStream = null;
+    let faceDetectionInterval = null;
+    let isFaceDetected = false;
+
+    function generateRandomBuffer(length = 32) {
+      return crypto.getRandomValues(new Uint8Array(length));
+    }
+
+    function bufferToBase64url(buffer) {
+      return btoa(String.fromCharCode(...new Uint8Array(buffer)))
+        .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    function base64urlToBuffer(base64url) {
+      const base64 = base64url.replace(/-/g, '+').replace(/_/g, '/');
+      const pad = base64.length % 4 === 0 ? 0 : 4 - (base64.length % 4);
+      const base64Padded = base64 + '='.repeat(pad);
+      const str = atob(base64Padded);
+      const buffer = new ArrayBuffer(str.length);
+      const byteView = new Uint8Array(buffer);
+      for (let i = 0; i < str.length; i++) {
+        byteView[i] = str.charCodeAt(i);
+      }
+      return buffer;
+    }
+
+    async function loadFaceApi() {
+      await Promise.all([
+        faceapi.nets.tinyFaceDetector.loadFromUri('https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/weights/'),
+        faceapi.nets.faceLandmark68Net.loadFromUri('https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/weights/'),
+        faceapi.nets.faceRecognitionNet.loadFromUri('https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/weights/')
+      ]);
+    }
+
+    function showMessage(msg, type) {
+      const messageEl = document.getElementById('message');
+      messageEl.textContent = msg;
+      messageEl.className = type === 'success' ? 'success' : 'error';
+      messageEl.style.display = 'block';
+      setTimeout(() => {
+        messageEl.style.display = 'none';
+      }, 5000);
+    }
+
+    function showProgress() {
+      document.querySelector('.progress-bar').style.display = 'block';
+    }
+
+    function hideProgress() {
+      document.querySelector('.progress-bar').style.display = 'none';
+    }
+
+    function showStep(stepId) {
+      document.querySelectorAll('.step').forEach(step => step.classList.remove('active'));
+      document.getElementById(stepId).classList.add('active');
+    }
+
+    const emailEl = document.getElementById('email');
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const statusIndicator = document.getElementById('statusIndicator');
+    const detectionResult = document.getElementById('detectionResult');
+
+    document.getElementById('startBtn').addEventListener('click', () => {
+      if (!emailEl.value.trim()) {
+        showMessage('Please enter your email.', 'error');
+        return;
+      }
+      showStep('step2');
+    });
+
+    document.getElementById('backBtn').addEventListener('click', () => {
+      showStep('step1');
+    });
+
+    document.getElementById('register-btn').addEventListener('click', async () => {
+      const email = emailEl.value.trim();
+      if (simulatedDB[email]) {
+        showMessage('Email already registered. Please login.', 'error');
+        return;
+      }
+      showProgress();
+      try {
+        const options = {
+          challenge: generateRandomBuffer(),
+          rp: { name: 'Biometric Email Login', id: location.hostname },
+          user: {
+            id: generateRandomBuffer(),
+            name: email,
+            displayName: email.split('@')[0],
+          },
+          pubKeyCredParams: [{ alg: -7, type: 'public-key' }],
+          authenticatorSelection: { userVerification: 'required', authenticatorAttachment: 'platform' },
+          attestation: 'direct',
+        };
+        const credential = await navigator.credentials.create({ publicKey: options });
+        simulatedDB[email] = {
+          credentialId: bufferToBase64url(credential.rawId),
+          counter: 0
+        };
+        localStorage.setItem('biometricDB', JSON.stringify(simulatedDB));
+        showMessage('Registration successful! Your face is linked to your email.', 'success');
+      } catch (error) {
+        console.error(error);
+        showMessage('Registration failed. Ensure facial recognition is enabled.', 'error');
+      }
+      hideProgress();
+    });
+
+    document.getElementById('login-btn').addEventListener('click', async () => {
+      const email = emailEl.value.trim();
+      if (!simulatedDB[email]) {
+        showMessage('Email not registered. Please register first.', 'error');
+        return;
+      }
+      showProgress();
+      try {
+        const options = {
+          challenge: generateRandomBuffer(),
+          rpId: location.hostname,
+          allowCredentials: [{
+            id: base64urlToBuffer(simulatedDB[email].credentialId),
+            type: 'public-key',
+          }],
+          userVerification: 'required',
+        };
+        const assertion = await navigator.credentials.get({ publicKey: options });
+        if (assertion) {
+          simulatedDB[email].counter++;
+          localStorage.setItem('biometricDB', JSON.stringify(simulatedDB));
+          showMessage('Login successful! Facial authentication verified.', 'success');
+        } else {
+          showMessage('Login verification failed.', 'error');
+        }
+      } catch (error) {
+        console.error(error);
+        showMessage('Login failed. Try again.', 'error');
+      }
+      hideProgress();
+    });
+
+    document.getElementById('face-demo-btn').addEventListener('click', async () => {
+      await loadFaceApi();
+      if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+        try {
+          videoStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } });
+          video.srcObject = videoStream;
+          video.addEventListener('loadedmetadata', () => {
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+          });
+          showStep('videoContainer');
+
+          faceDetectionInterval = setInterval(async () => {
+            const detections = await faceapi.detectAllFaces(video, new faceapi.TinyFaceDetectorOptions());
+            isFaceDetected = detections.length > 0;
+            statusIndicator.classList.toggle('active', isFaceDetected);
+            detectionResult.textContent = isFaceDetected 
+              ? `Face detected! (${detections.length} face${detections.length > 1 ? 's' : ''})`
+              : 'No face detected. Please position your face in the camera.';
+          }, 100);
+        } catch (error) {
+          showMessage('Camera access denied.', 'error');
+        }
+      } else {
+        showMessage('Camera not supported.', 'error');
+      }
+    });
+
+    document.getElementById('capture-btn').addEventListener('click', () => {
+      const email = emailEl.value.trim();
+      if (!isFaceDetected) {
+        showMessage('No face detected. Please try again.', 'error');
+        return;
+      }
+      const context = canvas.getContext('2d');
+      context.drawImage(video, 0, 0, canvas.width, canvas.height);
+      // Simulate verification: Check if email is registered
+      if (simulatedDB[email]) {
+        showMessage('Face captured and verified! Simulated login successful.', 'success');
+        simulatedDB[email].counter++;
+        localStorage.setItem('biometricDB', JSON.stringify(simulatedDB));
+      } else {
+        showMessage('Email not registered.', 'error');
+      }
+      clearInterval(faceDetectionInterval);
+      videoStream.getTracks().forEach(track => track.stop());
+      showStep('step2');
+    });
+
+    document.getElementById('cancelVideo').addEventListener('click', () => {
+      if (faceDetectionInterval) clearInterval(faceDetectionInterval);
+      if (videoStream) videoStream.getTracks().forEach(track => track.stop());
+      showStep('step2');
+    });
+
+    // Accessibility: Focus management and keyboard navigation
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        if (faceDetectionInterval) clearInterval(faceDetectionInterval);
+        if (videoStream) videoStream.getTracks().forEach(track => track.stop());
+        showStep('step2');
+      }
+    });
+    
+  </script>
+</body>
+</html>
+</content>
+</create_file>
